@@ -1,6 +1,7 @@
 // THE SERVER ITSELF — the Home page, presentation only. Everything arrives as
 // props:
-//   s   useServerStats: { stats, services, loading, error, servicesError, open }
+//   s        useServerStats: { stats, services, loading, error, servicesError, open }
+//   history  useServerHistory: memory and CPU over time (charts), when given
 //
 // Memory first (in GB: total, used, cache & buffers, free, available, swap,
 // one bar of how it divides up, and what the cache holds — by kind and by
@@ -11,9 +12,10 @@
 import { XeplrTable } from '@xeplr/ui-table'
 import { gb, share, uptimeText, memoryParts, cacheBreakdown, diskState, serverConcerns } from '../serverFormat.js'
 import { stateOf, bytes, percent, ago, concerns } from '../monitorFormat.js'
+import { ServerHistory } from './HistoryParts.jsx'
 import './monitor.css'
 
-export function ServerScreen({ s, title = 'Server' }) {
+export function ServerScreen({ s, history, title = 'Server' }) {
   const st = s.stats
   return (
     <div className="xeplr-monitor">
@@ -32,6 +34,7 @@ export function ServerScreen({ s, title = 'Server' }) {
               <Concerns list={serverConcerns(st)} />
               <Memory m={st.memory} />
               <Services s={s} total={st.memory && st.memory.totalBytes} />
+              {history ? <ServerHistory h={history} /> : null}
               <div className="xeplr-monitor-server-row">
                 <Cpu c={st.cpu} />
                 <Disks disks={st.disks} />

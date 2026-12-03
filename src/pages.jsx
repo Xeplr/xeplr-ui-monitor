@@ -14,6 +14,7 @@ import { useMonitorSettings } from './useMonitorSettings.js'
 import { useMonitorServices } from './useMonitorServices.js'
 import { useServerStats } from './useServerStats.js'
 import { useServiceLogs } from './useServiceLogs.js'
+import { useServiceHistory, useServerHistory, useTraffic } from './useHistory.js'
 import { useBackupConnections } from './useBackupConnections.js'
 import { SCREEN_RULES, SERVER_RULES, CONNECTION_RULES } from './validateDesign.js'
 import { MonitorScreen } from './designs/MonitorScreen.jsx'
@@ -32,15 +33,17 @@ function Broken({ page, missing }) {
   )
 }
 
-/** The monitor. Props: api (createMonitorApi), design?, title? */
+/** The monitor (with each service's history and the Requests tab). Props: api (createMonitorApi), design?, title? */
 export function MonitorPage({ api, design, title }) {
   const settings = useMonitorSettings({ api })
   const c = useMonitorServices({ api, self: settings.self })
   const logs = useServiceLogs({ api, unit: c.view === 'services' && c.selected ? c.selected.unit : null })
+  const history = useServiceHistory({ api, unit: c.view === 'services' && c.selected ? c.selected.unit : null })
+  const traffic = useTraffic({ api, enabled: c.view === 'traffic' })
   const check = useDesignCheck(SCREEN_RULES, c)
   const View = design || MonitorScreen
   if (check.missing.length) return <Broken page="MonitorPage" missing={check.missing} />
-  return <div ref={check.ref}><View c={c} logs={logs} settings={settings} title={title} /></div>
+  return <div ref={check.ref}><View c={c} logs={logs} history={history} traffic={traffic} settings={settings} title={title} /></div>
 }
 
 /**
@@ -50,10 +53,11 @@ export function MonitorPage({ api, design, title }) {
  */
 export function ServerPage({ api, monitorPath, design, title }) {
   const s = useServerStats({ api, monitorPath })
+  const history = useServerHistory({ api, enabled: Boolean(s.stats && s.stats.linux) })
   const check = useDesignCheck(SERVER_RULES, s)
   const View = design || ServerScreen
   if (check.missing.length) return <Broken page="ServerPage" missing={check.missing} />
-  return <div ref={check.ref}><View s={s} title={title} /></div>
+  return <div ref={check.ref}><View s={s} history={history} title={title} /></div>
 }
 
 /**

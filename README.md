@@ -2,8 +2,8 @@
 
 Two pages of [`xeplr-monitor`](https://github.com/Xeplr/xeplr-monitor), a xeplr app:
 
-- **`MonitorPage`**: see a server's services and how each one is doing, start, stop, restart or kill them, and read their logs live or for a time range.
-- **`ServerPage`** (the app's Home): the machine itself — memory in GB (total, used, cache & buffers, free, available, swap, and one bar of how it divides up), **the services added to the monitor and what each is using**, CPU (in use now, cores, load), every disk (used, free, a bar each), uptime, OS and kernel, and what needs a look.
+- **`MonitorPage`**: see a server's services and how each one is doing, start, stop, restart or kill them, read their logs live or for a time range, and see **each one over time** (memory with its spikes, CPU, requests, response times, its log's warnings and errors) and the **busiest addresses** (the Requests tab).
+- **`ServerPage`** (the app's Home): the machine itself — memory in GB (total, used, cache & buffers, free, available, swap, and one bar of how it divides up), **the services added to the monitor and what each is using**, CPU (in use now, cores, load), every disk (used, free, a bar each), uptime, OS and kernel, what needs a look, and **its memory and CPU over time**.
 
 They are pages of an app made by `@xeplr/cli`: It is one page of an app made by `@xeplr/cli`: **sign-in, the side rail and who may do what are the app's** (`@xeplr/ui-account`, `@xeplr/auth`), not this package's.
 
@@ -20,7 +20,8 @@ It is built on the shared xeplr UI packages rather than its own copies of them:
 | `@xeplr/ui-utils` `DateRangePage` (`withTime`) | When to read the log from: a quick preset, a single day, or a From–To range to the minute |
 | `@xeplr/ui-utils` `NumberFieldPage` | How many lines to read at most |
 | `@xeplr/ui-utils` `useDesignCheck` | A design missing its controls does not load (see below) |
-| [`@xeplr/ui-table`](https://www.npmjs.com/package/@xeplr/ui-table) `XeplrTable` | The processes of a service, and the audit log (sorting; filters and pages on the audit log) |
+| [`@xeplr/ui-table`](https://www.npmjs.com/package/@xeplr/ui-table) `XeplrTable` | The processes of a service, the audit log and the busiest addresses (sorting; filters and pages) |
+| [`@xeplr/ui-charts`](https://www.npmjs.com/package/@xeplr/ui-charts) `XeplrChart` | Every chart of the history (a peer dependency: install it beside this package) |
 
 Nothing is the monitor's own copy of a shared piece. `useDesignCheck` and `DateRange`'s `withTime` were added to `@xeplr/ui-utils` (1.1.8), and `authEventStream` to `@xeplr/ui-account` (1.5.2), for it.
 
@@ -28,9 +29,9 @@ Built the xeplr way, so the logic and the look can be swapped separately:
 
 | Layer | Files | |
 |---|---|---|
-| Model | `monitorApi.js`, `monitorFormat.js`, `serverFormat.js` | Requests, and the pure rules: states in words, sizes, CPU %, memory against its limit, what needs a look, times, what a log filter keeps; the server's numbers in GB, shares, uptime, how memory divides. No React. |
-| Controllers | `useMonitorSettings`, `useMonitorServices`, `useServiceLogs`, `useServerStats` | State and handlers. No JSX. |
-| Designs | `designs/MonitorScreen.jsx`, `designs/ServerScreen.jsx`, `monitor.css` | Presentation only; everything comes in as props. |
+| Model | `monitorApi.js`, `monitorFormat.js`, `serverFormat.js`, `historyFormat.js` | Requests, and the pure rules: states in words, sizes, CPU %, memory against its limit, what needs a look, times, what a log filter keeps; the server's numbers in GB, shares, uptime, how memory divides. No React. |
+| Controllers | `useMonitorSettings`, `useMonitorServices`, `useServiceLogs`, `useServerStats`, `useServiceHistory`, `useServerHistory`, `useTraffic` | State and handlers. No JSX. |
+| Designs | `designs/MonitorScreen.jsx`, `designs/ServerScreen.jsx`, `designs/HistoryParts.jsx`, `monitor.css` | Presentation only; everything comes in as props. |
 | Pages | `pages.jsx`: `MonitorPage`, `ServerPage` | Controllers and design wired together, with the design check. |
 
 ## Install
@@ -73,8 +74,8 @@ After each render, the page checks its design for the elements it requires. If o
 **Monitor (`SCREEN_RULES`):**
 - `#xeplr-monitor-services` (the list) and `#xeplr-monitor-add` (the "Add a service" button)
 - an `input` inside `#xeplr-monitor-add-unit` while adding
-- for the selected service: a `[data-xeplr-action="restart"]` button and `#xeplr-monitor-log`
-- `#xeplr-monitor-audit` on the audit view
+- for the selected service: a `[data-xeplr-action="restart"]` button, `#xeplr-monitor-log` and `#xeplr-monitor-history`
+- `#xeplr-monitor-audit` on the audit view, `#xeplr-monitor-traffic` on the Requests view
 
 **Server (`SERVER_RULES`)**, once the numbers are in from Linux:
 - `#xeplr-monitor-memory` and `#xeplr-monitor-disks`
@@ -87,7 +88,7 @@ After each render, the page checks its design for the elements it requires. If o
 
 **`useMonitorServices({ api, self })`:**
 - **The list:** `list`, `loading`, `loadError`. It is asked again every 5 seconds while the tab is visible.
-- **What is open:** `view` (`services` | `audit`), `selected`, `select(unit)`, `showAudit()`, `showServices()`, `audit`.
+- **What is open:** `view` (`services` | `traffic` | `audit`), `selected`, `select(unit)`, `showTraffic()`, `showAudit()`, `showServices()`, `audit`.
 - **Actions:** `busy[unit]` and `ask(unit, action)`. Stop, kill and restart ask first with `raiseConfirm`; the result, or why it was refused, is shown with `raiseSnackbar`. A design draws neither. `actionsFor(service)` says which actions apply now: start only when it is down, and no stop or kill on the monitor's own service.
 - **Adding:** `adding`, `openAdd`, `editAdd`, `saveAdd`, `closeAdd`.
 - **Changing one in place:** `editing`, `openEdit`, `editEdit`, `saveEdit`, `removeEditing`, `closeEdit`. The label and the unit can be changed; "Stop watching it" removes it from the list.
@@ -110,6 +111,26 @@ Each service in the list comes with its `status` and its `processes` (see xeplr-
 - **Processes:** every process of the service, the main one first, then by memory: PID, command, memory (and swap), CPU, threads, state in words, running for. A stuck or zombie process is red.
 
 `percent`, `memoryText`, `processState` and `concerns` are exported for a design of your own.
+
+## Over time: the history
+
+xeplr-monitor records a reading of every watched service and of the server **every minute**, and counts what each service's log said, for 30 days (its `api/README.md`: History). The pages show it:
+
+- **A service (the History section, under its facts):** the range (**1 hour, 24 hours, 7 days, 30 days**), then in words when memory and CPU were highest, how often it restarted or was down, how many errors its log wrote and how many requests it answered; then the charts:
+  - **Memory**, the highest in each step, with **a dot where it went higher between two readings** (systemd's peak rose that minute, so a spike shorter than a minute still shows), and its limit dashed;
+  - **CPU** (100% is one core): per minute, or the highest and the average per step;
+  - **Requests** per step, stacked: answered, refused (4xx), failed (5xx); and **Response time**, average and slowest — only when its log reports requests;
+  - **Warnings and errors** its log wrote per step.
+- **The Requests tab:** the busiest addresses over the range, for every service or one: method, address (ids shown as `:id`), requests, failed, refused, the share not answered, average and slowest time.
+- **The server (Home):** memory used, cache & buffers and the total; CPU.
+
+Points come in steps that fit the range: a minute for an hour, 5 minutes for a day, 30 minutes for a week, 2 hours for a month. Each step keeps its **highest** memory and CPU, so a spike is never averaged away. One value axis per chart: memory, CPU, requests and times are never drawn against two scales.
+
+**Requests are counted from the service's own log**: the line `@xeplr/logs` writes for every answered request, `← GET /reports/8fe1…/rows 200 73ms`, which every xeplr app writes. A service whose log has no such lines shows no request charts.
+
+The range is in the URL (`?range=24h`; the hour is the default) and the Requests tab's service too (`?view=traffic&traffic=xeplr-bi-api.service`). The charts are read again every minute while the tab is visible; a read no longer wanted (another service, another range, the page left) is aborted, and the server cancels its query in Postgres.
+
+Controllers: `useServiceHistory({ api, unit })`, `useServerHistory({ api, enabled })`, `useTraffic({ api, enabled })` → `{ range, setRange, ranges, data, loading, error, reload }` (and `unit`, `setUnit` for traffic). API: `history(unit, { from, to }, signal)`, `serverHistory(q, signal)`, `traffic({ unit, from, to, limit }, signal)`. The charts' options are `historyFormat.js` (`memoryChart`, `cpuChart`, `requestsChart`, `timesChart`, `logChart`, `serverMemoryChart`, `serverCpuChart`, `highlights`, `trafficRows`), and the ready-made pieces `RangePicker`, `ServiceHistory`, `ServerHistory`, `TrafficView`. Colours come from the page's own `--xm-*` variables, so dark and light both follow; the two series colours pass the colour-blind and normal-vision checks on both.
 
 ## The server itself (`ServerPage`)
 
@@ -140,7 +161,7 @@ API: `connections()`, `addConnection({ name, kind, details, secret })`, `editCon
 
 ## What is open lives in the URL
 
-`?service=xeplr-bi-api.service&tab=history&grep=timeout&level=warn`, or `?view=audit`, read and written with `@xeplr/ui-utils`' `useUrlParams`. A refresh, or a link sent to someone, opens the same service, log mode and filter. Opening a service or the audit log adds a history entry, so Back returns. Switching live and history, or typing a search, replaces it, so Back is not a keystroke undo.
+`?service=xeplr-bi-api.service&tab=history&grep=timeout&level=warn&range=24h`, `?view=traffic&traffic=…`, or `?view=audit`, read and written with `@xeplr/ui-utils`' `useUrlParams`. A refresh, or a link sent to someone, opens the same service, log mode and filter. Opening a service or the audit log adds a history entry, so Back returns. Switching live and history, or typing a search, replaces it, so Back is not a keystroke undo.
 
 ## Look
 

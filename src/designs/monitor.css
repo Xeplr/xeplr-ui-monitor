@@ -214,3 +214,11 @@
 .xeplr-monitor .xeplr-monitor-link.xeplr-monitor-svc { padding: 0; text-align: left; white-space: normal; color: var(--xm-text); }
 .xeplr-monitor .xeplr-monitor-link.xeplr-monitor-svc:hover b { color: var(--xm-accent); text-decoration: underline; }
 .xeplr-monitor-svc-state { display: inline-flex; align-items: center; white-space: nowrap; }
+
+/* The history: a range picker, what happened in words, the charts two to a row. */
+.xeplr-monitor-ranges button { padding: 4px 10px; }
+.xeplr-monitor-highlights { margin: 8px 0 4px; }
+.xeplr-monitor-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px 20px; margin-top: 8px; }
+.xeplr-monitor-chart { margin: 0; min-width: 0; }
+.xeplr-monitor-chart figcaption { font-size: 13px; margin-bottom: 4px; }
+.xeplr-monitor-chart-empty { height: 200px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--xm-line); border-radius: 6px; margin: 0; }
