@@ -2,6 +2,8 @@
 //   c        useMonitorServices: the list, the selected one, actions, add/edit, audit
 //   logs     useServiceLogs: the selected service's log
 //   settings useMonitorSettings: the monitor's own unit
+//   history  useServiceHistory: the selected service over time (charts)
+//   traffic  useTraffic: the busiest addresses, for the Requests tab
 //
 // Left, the watched services with their state; right, the selected one: what
 // systemd says about it (memory, CPU, threads, what needs a look, what runs
@@ -17,25 +19,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { TextFieldPage, DropdownPage, NumberFieldPage, DateRangePage, dateValueLabel } from '@xeplr/ui-utils'
 import { XeplrTable } from '@xeplr/ui-table'
+import { ServiceHistory, TrafficView } from './HistoryParts.jsx'
 import { stateOf, bytes, ago, clock, resultText, percent, memoryText, processState, concerns, LEVELS } from '../monitorFormat.js'
 import './monitor.css'
 
-export function MonitorScreen({ c, logs, settings, title = 'Monitor' }) {
+export function MonitorScreen({ c, logs, settings, history, traffic, title = 'Monitor' }) {
   return (
     <div className="xeplr-monitor">
       <header className="xeplr-monitor-top">
         <b className="xeplr-monitor-brand">{title}</b>
         <nav className="xeplr-monitor-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={c.view === 'services'} onClick={c.showServices}>Services</button>
+          {traffic ? <button type="button" role="tab" aria-selected={c.view === 'traffic'} onClick={c.showTraffic}>Requests</button> : null}
           <button type="button" role="tab" aria-selected={c.view === 'audit'} onClick={c.showAudit}>Audit log</button>
         </nav>
         <span className="xeplr-monitor-grow" />
       </header>
-      {c.view === 'audit' ? <AuditView c={c} /> : (
+      {c.view === 'audit' ? <AuditView c={c} /> : c.view === 'traffic' && traffic ? <TrafficView t={traffic} services={c.list} /> : (
         <div className="xeplr-monitor-body">
           <ServiceList c={c} settings={settings} />
           <main className="xeplr-monitor-main">
-            {c.selected ? <ServiceDetail c={c} s={c.selected} logs={logs} /> : (
+            {c.selected ? <ServiceDetail c={c} s={c.selected} logs={logs} history={history} /> : (
               <div className="xeplr-monitor-empty">
                 <p>{c.loading ? 'Loading…' : c.list && c.list.length ? 'Choose a service on the left.' : 'No services yet. Add one: the name of its systemd service, e.g. xeplr-bi-api.'}</p>
               </div>
@@ -78,7 +82,7 @@ function ServiceList({ c, settings }) {
   )
 }
 
-function ServiceDetail({ c, s, logs }) {
+function ServiceDetail({ c, s, logs, history }) {
   const st = stateOf(s.status)
   const t = s.status || {}
   const can = c.actionsFor(s)
@@ -118,6 +122,7 @@ function ServiceDetail({ c, s, logs }) {
         <dl className="xeplr-monitor-facts">{facts.map((f) => <div key={f[0]} className="xeplr-monitor-fact"><dt>{f[0]}</dt><dd>{f[1]}</dd></div>)}</dl>
         <Runs runs={t.runs} />
       </section>
+      {history ? <ServiceHistory h={history} /> : null}
       {s.processes && s.processes.length ? <Processes list={s.processes} mainPid={t.pid} /> : null}
       <LogPanel logs={logs} />
     </>

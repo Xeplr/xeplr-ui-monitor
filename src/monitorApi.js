@@ -15,7 +15,7 @@ const RECONNECT_MS = 3000
 export function createMonitorApi({ fetch: call, stream, base = '/api/monitor' } = {}) {
   if (typeof call !== 'function') throw new Error('createMonitorApi: pass { fetch: authFetch } from @xeplr/ui-account')
   const root = String(base).replace(/\/+$/, '')
-  const json = (method, path, body) => call(root + path, { method, body: body === undefined ? undefined : JSON.stringify(body) })
+  const json = (method, path, body, signal) => call(root + path, { method, body: body === undefined ? undefined : JSON.stringify(body), signal })
   const unit = (u) => '/services/' + encodeURIComponent(u)
 
   return {
@@ -28,6 +28,13 @@ export function createMonitorApi({ fetch: call, stream, base = '/api/monitor' } 
     act: (u, action) => json('POST', unit(u) + '/' + action, {}),
     logs: (u, q = {}) => json('GET', unit(u) + '/logs' + query(q)).then((r) => r.lines),
     audit: (limit) => json('GET', '/audit' + query({ limit })).then((r) => r.entries),
+
+    // The history behind the charts, { from, to } as ISO times. `signal`
+    // (an AbortController's) ends the request — and the server then cancels
+    // its query in Postgres.
+    history: (u, q = {}, signal) => json('GET', unit(u) + '/history' + query(q), undefined, signal),
+    serverHistory: (q = {}, signal) => json('GET', '/history' + query(q), undefined, signal),
+    traffic: (q = {}, signal) => json('GET', '/traffic' + query(q), undefined, signal),
 
     // The logins the backup jobs use. Secrets go in, never come back.
     connections: () => json('GET', '/connections').then((r) => r.dataArray || []),

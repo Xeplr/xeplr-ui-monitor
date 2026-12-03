@@ -31,13 +31,14 @@ export function useMonitorServices({ api, self }) {
     return () => clearInterval(t)
   }, [load])
 
-  const view = url.get('view') === 'audit' ? 'audit' : 'services'
+  const view = url.get('view') === 'audit' || url.get('view') === 'traffic' ? url.get('view') : 'services'
   const selectedUnit = url.get('service')
   const selected = useMemo(() => (list || []).find((s) => s.unit === selectedUnit) || null, [list, selectedUnit])
   // Opening a service or a view adds a history entry, so Back returns to the last one.
   const setUrl = url.set
   const select = useCallback((unit) => setUrl({ service: unit, view: null, tab: null, grep: null, level: null }), [setUrl])
   const showAudit = useCallback(() => setUrl({ view: 'audit', service: null, tab: null, grep: null, level: null }), [setUrl])
+  const showTraffic = useCallback(() => setUrl({ view: 'traffic', service: null, tab: null, grep: null, level: null }), [setUrl])
   const showServices = useCallback(() => setUrl({ view: null }), [setUrl])
 
   useEffect(() => {
@@ -137,7 +138,7 @@ export function useMonitorServices({ api, self }) {
 
   return {
     list, loading: list === null, loadError, reload: load,
-    view, showAudit, showServices, audit,
+    view, showAudit, showTraffic, showServices, audit,
     selected, selectedUnit, select,
     busy, ask, actionsFor,
     adding, openAdd, editAdd, closeAdd, saveAdd,

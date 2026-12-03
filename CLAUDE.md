@@ -10,13 +10,15 @@ Model (no React):
 - `src/monitorApi.js` — `createMonitorApi({ fetch, stream, base })` → every endpoint (`services`, `act`, `logs`, `audit`, `host`, `settings`, `connections`…) and `follow()` (SSE log, reconnect after `RECONNECT_MS`); `query()`.
 - `src/monitorFormat.js` — words/tones for services and logs: `stateOf`, `keeps` (grep+level filter), `appended` (cap), `needsConfirm`, `confirmText`, `concerns`, `memoryText`, `processState`, `spanTimes`, `LEVELS`.
 - `src/serverFormat.js` — host numbers: `gb`, `share`, `uptimeText`, `memoryParts`, `cacheBreakdown` (not exported from index), `diskState`, `serverConcerns`.
+- `src/historyFormat.js` — the history as `@xeplr/ui-charts` ChartOptions: `RANGES`, `rangeTimes`, `memoryChart` (highest + spike dots + limit), `cpuChart`, `requestsChart`, `timesChart`, `logChart`, `serverMemoryChart`, `serverCpuChart`, `highlights`, `trafficRows`. One value axis per chart, always.
 - `src/connectionsFormat.js` — `KINDS`, `blankDraft`, `draftOf`, `withKind`, `validateDraft`, `bodyOf` (secrets only when typed on edit).
 Controllers (hooks, no JSX):
 - `src/useMonitorServices.js` — list (5 s poll), URL `service`/`view`, `ask()` → `raiseConfirm` → `run()` → `raiseSnackbar`, `actionsFor()`, add/edit/remove forms, audit.
 - `src/useServiceLogs.js` — live follow vs history, URL `tab`/`grep`/`level`, pause/held/resume, `KEEP` 5000 lines.
 - `src/useServerStats.js` — `host()` + `services()` 5 s poll; `open(unit)` navigates to `monitorPath`.
+- `src/useHistory.js` — `useServiceHistory`, `useServerHistory`, `useTraffic`: URL `range` (+ `traffic`), read again each minute, AbortController on change/unmount (the server cancels its query).
 - `src/useMonitorSettings.js` — `self` (the API's own unit). `src/useBackupConnections.js` — connections list + form/test/remove.
-Designs (props only): `src/designs/MonitorScreen.jsx` (`{ c, logs, settings, title }`), `ServerScreen.jsx` (`{ s }`), `ConnectionsScreen.jsx` (`{ b }`), `monitor.css`.
+Designs (props only): `src/designs/MonitorScreen.jsx` (`{ c, logs, history, traffic, settings, title }`), `ServerScreen.jsx` (`{ s, history }`), `HistoryParts.jsx` (`RangePicker`, `ServiceHistory`, `ServerHistory`, `TrafficView`; chart colours read from `--xm-*` vars), `ConnectionsScreen.jsx` (`{ b }`), `monitor.css`.
 Validation: `src/validateDesign.js` — `SCREEN_RULES`, `SERVER_RULES`, `CONNECTION_RULES` (selector + label + optional `when(controller)`).
 Pages: `src/pages.jsx` — `MonitorPage`, `ServerPage`, `ConnectionsPage`: controller + `useDesignCheck(rules, controller)` (from `@xeplr/ui-utils`) + `design || default`; missing elements render `Broken`.
 `src/index.js` — re-exports all of the above.
@@ -36,14 +38,16 @@ Pages: `src/pages.jsx` — `MonitorPage`, `ServerPage`, `ConnectionsPage`: contr
 - Connection form checks / sent body → `connectionsFormat.js` → `validateDraft()` / `bodyOf()`
 - Required elements of a design → `validateDesign.js` (and keep the matching `id` in the default design)
 - Layout / theme → `designs/*.jsx`, `designs/monitor.css` (`xeplr-monitor-*`, `--xm-*` vars)
+- A chart → `historyFormat.js` (its ChartOptions; the test passes each through `chartOptionsToOption` and fails on a warning); where it shows → `designs/HistoryParts.jsx`; a new range → `RANGES` (the API caps at 30 days)
 
 ## Rules and traps
 - Design ids are a contract: renaming `#xeplr-monitor-log`, `#xeplr-monitor-services`, `[data-xeplr-action="restart"]` etc. in a design without updating `validateDesign.js` replaces the page with `Broken`.
 - URL rule: opening a service/audit pushes history (`select`, `showAudit`); mode/grep/level use `{ replace: true }`.
 - `fetch` must be `authFetch` (resolves parsed JSON, throws with `.status`); `follow` needs `stream: authEventStream` (EventSource can't send the token). A 4xx in `follow` is final, other errors reconnect.
 - Never stop/kill `self`; `actionsFor` blocks it. Secrets in `useBackupConnections` live only in `draft`; never log them.
-- Polls skip while `document.hidden`; requests are not aborted on unmount or overlap.
+- Polls skip while `document.hidden`. The 5-second polls are not aborted on unmount or overlap; the history reads are (they can be slow, and the server cancels the query).
+- Never two value axes on one chart (the dataviz rule): a second measure is a second chart.
 - `useServerStats` uses `useNavigate`, so `ServerPage` needs a Router.
 
 ## Test
-- `npm test` (`node --test test/*.test.js`), no services needed. `test/monitorFormat.test.js` — `monitorFormat`, `serverFormat`, `query()`; `test/connectionsFormat.test.js` — form defaults, validation, body. Hooks, designs and pages are untested here; checked in xeplr-monitor's `ui/`.
+- `npm test` (`node --test test/*.test.js`), no services needed. `test/monitorFormat.test.js` — `monitorFormat`, `serverFormat`, `query()`; `test/connectionsFormat.test.js` — form defaults, validation, body; `test/historyFormat.test.js` — ranges, units, each chart's rows and series, every chart drawable by `@xeplr/ui-charts` with no warning, highlights, traffic rows. Hooks, designs and pages are untested here; checked in xeplr-monitor's `ui/`.
