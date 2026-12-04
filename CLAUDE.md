@@ -10,7 +10,7 @@ Model (no React):
 - `src/monitorApi.js` — `createMonitorApi({ fetch, stream, base })` → every endpoint (`services`, `act`, `logs`, `audit`, `host`, `settings`, `connections`…) and `follow()` (SSE log, reconnect after `RECONNECT_MS`); `query()`.
 - `src/monitorFormat.js` — words/tones for services and logs: `stateOf`, `keeps` (grep+level filter), `appended` (cap), `needsConfirm`, `confirmText`, `concerns`, `memoryText`, `processState`, `spanTimes`, `LEVELS`.
 - `src/serverFormat.js` — host numbers: `gb`, `share`, `uptimeText`, `memoryParts`, `cacheBreakdown` (not exported from index), `diskState`, `serverConcerns`.
-- `src/historyFormat.js` — the history as `@xeplr/ui-charts` ChartOptions: `RANGES`, `rangeTimes`, `memoryChart` (highest + spike dots + limit), `cpuChart`, `requestsChart`, `timesChart`, `logChart`, `serverMemoryChart`, `serverCpuChart`, `highlights`, `trafficRows`. One value axis per chart, always.
+- `src/historyFormat.js` — the history as `@xeplr/ui-charts` ChartOptions: `RANGES`, `rangeTimes`, `memoryChart` (highest + spike dots + limit), `cpuChart`, `requestsChart`, `oldLogsWarning` (requests but none answered → the app's @xeplr/logs is older than 1.0.8), `timesChart`, `logChart`, `serverMemoryChart`, `serverCpuChart`, `highlights`, `trafficRows`. One value axis per chart, always.
 - `src/connectionsFormat.js` — `KINDS`, `blankDraft`, `draftOf`, `withKind`, `validateDraft`, `bodyOf` (secrets only when typed on edit).
 Controllers (hooks, no JSX):
 - `src/useMonitorServices.js` — list (5 s poll), URL `service`/`view`, `ask()` → `raiseConfirm` → `run()` → `raiseSnackbar`, `actionsFor()`, add/edit/remove forms, audit.
@@ -47,7 +47,8 @@ Pages: `src/pages.jsx` — `MonitorPage`, `ServerPage`, `ConnectionsPage`: contr
 - Never stop/kill `self`; `actionsFor` blocks it. Secrets in `useBackupConnections` live only in `draft`; never log them.
 - Polls skip while `document.hidden`. The 5-second polls are not aborted on unmount or overlap; the history reads are (they can be slow, and the server cancels the query).
 - Never two value axes on one chart (the dataviz rule): a second measure is a second chart.
+- No fixed `ticks.interval` on the time axis: ECharts spaces labels by width; one counted from the points overprinted in the three-across layout (the test draws each case at 380 px with ECharts SSR).
 - `useServerStats` uses `useNavigate`, so `ServerPage` needs a Router.
 
 ## Test
-- `npm test` (`node --test test/*.test.js`), no services needed. `test/monitorFormat.test.js` — `monitorFormat`, `serverFormat`, `query()`; `test/connectionsFormat.test.js` — form defaults, validation, body; `test/historyFormat.test.js` — ranges, units, each chart's rows and series, every chart drawable by `@xeplr/ui-charts` with no warning, highlights, traffic rows. Hooks, designs and pages are untested here; checked in xeplr-monitor's `ui/`.
+- `npm test` (`node --test test/*.test.js`), no services needed. `test/monitorFormat.test.js` — `monitorFormat`, `serverFormat`, `query()`; `test/connectionsFormat.test.js` — form defaults, validation, body; `test/historyFormat.test.js` — ranges, units, each chart's rows and series, every chart drawable by `@xeplr/ui-charts` with no warning, time labels never overprinting at 380 px (real ECharts SSR), `oldLogsWarning`, highlights, traffic rows. Hooks, designs and pages are untested here; checked in xeplr-monitor's `ui/`.

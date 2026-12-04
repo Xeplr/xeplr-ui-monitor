@@ -76,9 +76,6 @@ function along(h, part, fill) {
   return timeline(h).map((at) => Object.assign({ time: timeLabel(at, h.stepSeconds) }, fill(by.get(at))))
 }
 
-/** Show about eight labels along the time axis, whatever the number of points. */
-function interval(n) { return Math.max(0, Math.ceil(n / 8) - 1) }
-
 /**
  * The look every chart shares: thin lines without markers, recessive grid
  * and axes in the page's muted ink, a legend at the top when there are two
@@ -90,7 +87,10 @@ function base({ rows, series, chartType = 'line', colors = {}, unit = '', min })
     chartType,
     data: rows,
     axes: {
-      x: { labels: ['time'], line: { color: c.line }, grid: { show: false }, ticks: { color: c.text, interval: interval(rows.length) } },
+      // No fixed label interval: ECharts spaces the time labels by the chart's
+      // WIDTH, so three charts side by side never overprint them (one counted
+      // from the points did: '3 Dec 1630Dec 19…').
+      x: { labels: ['time'], line: { color: c.line }, grid: { show: false }, ticks: { color: c.text } },
       y: {
         labels: series,
         line: { show: false },
@@ -144,6 +144,18 @@ export function requestsChart(h, colors = {}) {
       { field: 'failed', name: 'Failed (5xx)', color: colors.bad }
     ]
   })
+}
+
+/**
+ * Requests were counted, and not one was answered: what an app writes when
+ * its @xeplr/logs is older than 1.0.8 — in production those wrote only their
+ * refused and failed requests to the log, so the answered ones never reach
+ * the count and the chart reads as if everything were refused. → words, or null.
+ */
+export function oldLogsWarning(h) {
+  const all = ((h && h.hits) || []).reduce((t, x) => ({ hits: t.hits + x.hits, notAnswered: t.notAnswered + x.failed + x.refused }), { hits: 0, notAnswered: 0 })
+  if (!all.hits || all.notAnswered < all.hits) return null
+  return 'Not one answered request in this range, only refused and failed ones. An app on @xeplr/logs older than 1.0.8 writes only those to its log, so its answered requests are not counted here. Update its @xeplr/logs to 1.0.8 or later.'
 }
 
 /** Response time in each step: the average and the slowest, in ms. */

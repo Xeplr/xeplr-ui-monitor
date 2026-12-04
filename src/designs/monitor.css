@@ -91,6 +91,7 @@
 .xeplr-monitor-item-warn { color: var(--xm-busy); font-size: 12.5px; padding-left: 16px; }
 .xeplr-monitor-healthy { margin: 12px 0 0; color: var(--xm-good); }
 .xeplr-monitor-concerns { margin: 12px 0 0; padding: 8px 12px 8px 28px; border: 1px solid var(--xm-busy); border-radius: 8px; background: color-mix(in srgb, var(--xm-busy) 10%, transparent); color: var(--xm-warn-text); }
+.xeplr-monitor-warning { margin: 12px 0 0; padding: 8px 12px; border: 1px solid var(--xm-busy); border-radius: 8px; background: color-mix(in srgb, var(--xm-busy) 10%, transparent); color: var(--xm-warn-text); font-size: 12.5px; }
 .xeplr-monitor-runs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--xm-line); }
 .xeplr-monitor-runs .xeplr-monitor-fact { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; }
 .xeplr-monitor-runs dt { color: var(--xm-muted); font-size: 12px; padding-top: 2px; }
