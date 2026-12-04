@@ -7,10 +7,10 @@ import assert from 'node:assert'
 import { createRequire } from 'node:module'
 import {
   RANGES, rangeTimes, rangeKey, memoryUnit, timeLabel, memoryChart, cpuChart, requestsChart, timesChart, logChart,
-  serverMemoryChart, serverCpuChart, highlights, trafficRows, timeline
+  serverMemoryChart, serverCpuChart, highlights, trafficRows, timeline, oldLogsWarning
 } from '../src/historyFormat.js'
 
-const { chartOptionsToOption } = createRequire(import.meta.url)('@xeplr/ui-charts')
+const { chartOptionsToOption, echarts } = createRequire(import.meta.url)('@xeplr/ui-charts')
 
 const MB = 1024 * 1024
 const colors = { text: '#9aa2b1', line: '#2a2f3a', muted: '#6e7681', s1: '#3987e5', s2: '#d95926', bad: '#f85149', warn: '#d29922' }
@@ -120,4 +120,36 @@ test('the busiest addresses as rows', () => {
   assert.deepEqual(rows[0], { id: 0, unit: 'xeplr-bi-api.service', service: 'xeplr-bi-api', method: 'GET', path: '/reports/:id/rows', hits: 200, failed: 2, refused: 8, errorShare: 5, avgMs: 20, maxMs: 900 })
   assert.deepEqual(trafficRows(null), [])
   assert.equal(trafficRows([{ unit: 'x', method: 'GET', path: '/', hits: 0, failed: 0, refused: 0, avgMs: null, maxMs: null }])[0].errorShare, 0)
+})
+
+test('an app writing only refused and failed requests is named; one answered request clears it', () => {
+  const at = '2026-12-03T10:00:00.000Z'
+  assert.equal(oldLogsWarning({ hits: [] }), null)
+  assert.equal(oldLogsWarning(h), null)
+  assert.match(oldLogsWarning({ hits: [{ at, hits: 20, failed: 1, refused: 19 }, { at: '2026-12-03T10:01:00.000Z', hits: 5, failed: 0, refused: 5 }] }), /@xeplr\/logs older than 1\.0\.8/)
+  assert.equal(oldLogsWarning({ hits: [{ at, hits: 20, failed: 1, refused: 18 }] }), null)
+})
+
+// Drawn for real (ECharts on the server, SVG) at the width of one of three
+// charts side by side: no two time labels overprint. A label is ~6 px a
+// character at the 12 px axis font.
+test('time labels never overprint in a narrow chart, whatever the number of points', () => {
+  const start = Date.parse('2026-12-03T10:30:00Z')
+  const many = (n, step) => Array.from({ length: n }, (_, i) => new Date(start + i * step * 1000).toISOString())
+  const cases = [{ step: 60, n: 60 }, { step: 300, n: 288 }, { step: 1800, n: 48 }, { step: 3600, n: 24 * 7 }]
+  cases.forEach(({ step, n }) => {
+    const hh = { stepSeconds: step, samples: [], logs: [], hits: many(n, step).map((at) => ({ at, hits: 9, failed: 0, refused: 1, avgMs: 5, maxMs: 9 })) }
+    const option = drawable(requestsChart(hh, colors))
+    option.animation = false
+    const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 380, height: 200 })
+    chart.setOption(option)
+    const svg = chart.renderToSVGString()
+    chart.dispose()
+    const labels = [...svg.matchAll(/<text[^>]*transform="translate\(([\d.]+) [\d.]+\)"[^>]*>([^<]*\d\d:\d\d)<\/text>/g)].map((m) => ({ x: Number(m[1]), text: m[2] }))
+    assert.ok(labels.length >= 2, step + ' s steps: the axis has labels')
+    for (let i = 1; i < labels.length; i++) {
+      const room = (labels[i - 1].text.length + labels[i].text.length) / 2 * 6
+      assert.ok(labels[i].x - labels[i - 1].x >= room, step + ' s steps: "' + labels[i - 1].text + '" and "' + labels[i].text + '" overprint')
+    }
+  })
 })

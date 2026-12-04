@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { XeplrChart } from '@xeplr/ui-charts'
 import { XeplrTable } from '@xeplr/ui-table'
 import { DropdownPage } from '@xeplr/ui-utils'
-import { memoryChart, cpuChart, requestsChart, timesChart, logChart, serverMemoryChart, serverCpuChart, highlights, trafficRows } from '../historyFormat.js'
+import { memoryChart, cpuChart, requestsChart, oldLogsWarning, timesChart, logChart, serverMemoryChart, serverCpuChart, highlights, trafficRows } from '../historyFormat.js'
 
 const VARS = { text: '--xm-muted', line: '--xm-line', muted: '--xm-off', s1: '--xm-series-1', s2: '--xm-series-2', bad: '--xm-bad', warn: '--xm-busy' }
 
@@ -97,6 +97,7 @@ export function ServiceHistory({ h }) {
               ? <Chart title="Warnings and errors in its log" note={'per ' + stepWord(d.stepSeconds)} options={logChart(d, colors)} />
               : <Quiet title="Warnings and errors in its log" text="None in this range." />}
           </div>
+          {oldLogsWarning(d) ? <p className="xeplr-monitor-warning" role="note">{oldLogsWarning(d)}</p> : null}
           {!d.hits.length ? <p className="xeplr-monitor-muted xeplr-monitor-small">No requests in its log in this range. Requests are counted from lines like "← GET /orders 200 12ms", which every xeplr app writes.</p> : null}
         </>
       )}
