@@ -2,7 +2,8 @@
 //   b   useBackupConnections: { list, loading, error, draft, editing, errors, busy, testing, … }
 //
 // The logins the backup jobs use: a database server (Postgres, MySQL — the
-// job chooses which database) or an Amazon S3 bucket. A list with Test, Edit
+// job chooses which database), an Amazon S3 bucket, or a Google Drive folder
+// in a shared drive. A list with Test, Edit
 // and Remove; Add and Edit open one form. Secrets are typed, never shown.
 import { XeplrTable } from '@xeplr/ui-table'
 import { KINDS, kindLabel, whereText, whoText, isDatabase } from '../connectionsFormat.js'
@@ -29,7 +30,7 @@ export function ConnectionsScreen({ b, title = 'Backup connections' }) {
 }
 
 function List({ b }) {
-  if (!b.list.length) return <section id="xeplr-monitor-connections" className="xeplr-monitor-card"><p className="xeplr-monitor-muted">None yet. Add the database servers to back up, and the S3 bucket they go to.</p></section>
+  if (!b.list.length) return <section id="xeplr-monitor-connections" className="xeplr-monitor-card"><p className="xeplr-monitor-muted">None yet. Add the database servers to back up, and the S3 bucket or Google Drive folder they go to.</p></section>
   const columns = [
     { accessor: 'name', header: 'Name', cell: (r) => <b>{r.row.original.name}</b> },
     { accessor: 'kind', header: 'Kind', cell: (r) => kindLabel(r.row.original.kind) },
@@ -71,6 +72,23 @@ function Field({ b, name, label, type = 'text', placeholder, help, inputMode }) 
   )
 }
 
+/** A Drive key file: picked, read in the browser, never shown again — only the address it signs in as. */
+function KeyFile({ b, editing }) {
+  const d = b.draft
+  const err = b.errors.key
+  const said = d.keyText ? 'Signs in as ' + d.keyEmail + (d.keyFileName ? ' (' + d.keyFileName + ')' : '')
+    : editing && d.keyEmail ? 'Signs in as ' + d.keyEmail + ' — choose a file to replace the key'
+    : 'The .json file Google gives: Service accounts → Keys → Add key → JSON.'
+  return (
+    <label className="xeplr-monitor-field">
+      Key file
+      <input name="key" type="file" accept=".json,application/json" aria-invalid={Boolean(err)}
+        onChange={(e) => { b.setKeyFile(e.target.files && e.target.files[0]); e.target.value = '' }} />
+      {err ? <span className="xeplr-monitor-bad xeplr-monitor-small" role="alert">{err}</span> : <span className="xeplr-monitor-small">{said}</span>}
+    </label>
+  )
+}
+
 function Form({ b }) {
   const d = b.draft
   const editing = Boolean(b.editing)
@@ -97,6 +115,12 @@ function Form({ b }) {
               <Field b={b} name="user" label="User" />
               <Field b={b} name="password" label="Password" type="password" placeholder={keep} />
               <p className="xeplr-monitor-muted xeplr-monitor-small">The server only: each backup job chooses which of its databases to back up.</p>
+            </>
+          ) : d.kind === 'drive' ? (
+            <>
+              <Field b={b} name="folder" label="Folder" placeholder="https://drive.google.com/drive/folders/…" help="A folder in a shared drive: paste its link from the address bar." />
+              <KeyFile b={b} editing={editing} />
+              <p className="xeplr-monitor-muted xeplr-monitor-small">Only a shared drive works: a service account has no storage of its own. Add its address to the shared drive as Content manager, then Test.</p>
             </>
           ) : (
             <>

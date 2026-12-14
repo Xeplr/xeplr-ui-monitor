@@ -28,5 +28,6 @@ export const SERVER_RULES = [
 export const CONNECTION_RULES = [
   { selector: '#xeplr-monitor-connection-add', label: 'The "Add a connection" button (id="xeplr-monitor-connection-add")' },
   { selector: '#xeplr-monitor-connections', label: 'The connections list (id="xeplr-monitor-connections")', when: (c) => Boolean(c.list) },
-  { selector: '#xeplr-monitor-connection-form input[type="password"]', label: 'A password-type input for the secrets, inside id="xeplr-monitor-connection-form"', when: (c) => Boolean(c.draft) }
+  { selector: '#xeplr-monitor-connection-form input[type="password"]', label: 'A password-type input for the secrets, inside id="xeplr-monitor-connection-form"', when: (c) => Boolean(c.draft) && c.draft.kind !== 'drive' },
+  { selector: '#xeplr-monitor-connection-form input[type="file"][name="key"]', label: 'A file input name="key" for a Google Drive key file, inside id="xeplr-monitor-connection-form"', when: (c) => Boolean(c.draft) && c.draft.kind === 'drive' }
 ]

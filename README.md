@@ -155,9 +155,10 @@ The logins the backup jobs use, at the app's `/api/monitor/connections`:
 
 - **A database server** (Postgres or MySQL): host, port (5432 / 3306 by kind), user and password. The server only — each backup job chooses which of its databases to back up.
 - **An Amazon S3 bucket:** bucket, region (ap-south-1 by default), folder (`backups` or inside it: the key's IAM policy writes only under `backups/`), access key ID and secret.
-- **Secrets go in and never come back.** The list shows "stored", and S3 the key's hint (`AKIA…WXYZ`). Editing one leaves the password or key blank: blank keeps the stored one, typing replaces it (an S3 key is both halves). The form's secrets are dropped from memory the moment it saves or closes, and never logged.
-- **Test** asks the server: a database connects and counts its databases; an S3 key can only write, so the first backup is its test. **Remove** asks first, and the server refuses one a job still uses.
-- Checked in the browser before sending (`validateDraft`): every field needed, a port 1–65535, an S3 bucket name (3–63 lowercase letters, digits, dots, hyphens), a region like `ap-south-1`. The server checks again.
+- **A Google Drive folder** (needs `@xeplr/backups` 0.3+): the folder's link, in a **shared drive** (a service account has no storage of its own, so a My Drive folder refuses it), and the service account's **key file** (.json), picked with a file input and read in the browser. The form shows only the address it signs in as.
+- **Secrets go in and never come back.** The list shows "stored", S3 the key's hint (`AKIA…WXYZ`), Drive the service account's address. Editing one leaves the password or key blank: blank keeps the stored one, typing replaces it (an S3 key is both halves; a Drive key is a new file). The form's secrets are dropped from memory the moment it saves or closes, and never logged.
+- **Test** asks the server: a database connects and counts its databases; an S3 key can only write, so the first backup is its test; Drive signs in and opens the folder, saying if it is in My Drive, not shared with the account, or read-only. **Remove** asks first, and the server refuses one a job still uses.
+- Checked in the browser before sending (`validateDraft`): every field needed, a port 1–65535, an S3 bucket name (3–63 lowercase letters, digits, dots, hyphens), a region like `ap-south-1`, a Drive folder link or id, a service account key file. The server checks again.
 
 API: `connections()`, `addConnection({ name, kind, details, secret })`, `editConnection(id, body)`, `removeConnection(id)`, `testConnection(id)`. The controller is `useBackupConnections({ api })`; the words, the form and its checks are `connectionsFormat.js`.
 
