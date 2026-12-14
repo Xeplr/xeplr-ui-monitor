@@ -5,10 +5,10 @@
 //
 //   api   createMonitorApi()
 // → { list, loading, error, draft, editing, errors, busy, testing,
-//     openAdd, openEdit(c), close, set(field, value), setKind(kind), save(e), test(c), remove(c), reload }
+//     openAdd, openEdit(c), close, set(field, value), setKind(kind), setKeyFile(file), save(e), test(c), remove(c), reload }
 import { useCallback, useEffect, useState } from 'react'
 import { raiseConfirm, raiseSnackbar } from '@xeplr/ui-utils'
-import { blankDraft, draftOf, withKind, validateDraft, bodyOf } from './connectionsFormat.js'
+import { blankDraft, draftOf, withKind, validateDraft, bodyOf, keyFileOf } from './connectionsFormat.js'
 
 export function useBackupConnections({ api }) {
   const [list, setList] = useState(null)
@@ -30,6 +30,13 @@ export function useBackupConnections({ api }) {
     setErrors((e) => { if (!e[field]) return e; const n = Object.assign({}, e); delete n[field]; return n })
   }, [])
   const setKind = useCallback((kind) => { setDraft((d) => withKind(d, kind)); setErrors({}) }, [])
+  // A Drive key file, picked: read in the browser, kept only in the open form.
+  const setKeyFile = useCallback(async (file) => {
+    if (!file) return
+    const read = keyFileOf(await file.text(), file.name)
+    setDraft((d) => d && Object.assign({}, d, read))
+    setErrors((e) => { const n = Object.assign({}, e); delete n.key; if (read.keyError) n.key = read.keyError; return n })
+  }, [])
 
   const save = useCallback(async (e) => {
     if (e && e.preventDefault) e.preventDefault()
@@ -78,5 +85,5 @@ export function useBackupConnections({ api }) {
     }
   }, [api, editing, close, load])
 
-  return { list, loading: !list && !error, error, draft, editing, errors, busy, testing, openAdd, openEdit, close, set, setKind, save, test, remove, reload: load }
+  return { list, loading: !list && !error, error, draft, editing, errors, busy, testing, openAdd, openEdit, close, set, setKind, setKeyFile, save, test, remove, reload: load }
 }

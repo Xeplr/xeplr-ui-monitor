@@ -3,13 +3,13 @@
 // out on an edit unless typed. Pure functions.
 import test from 'node:test'
 import assert from 'node:assert'
-import { KINDS, kindLabel, whereText, whoText, blankDraft, draftOf, withKind, validateDraft, bodyOf } from '../src/connectionsFormat.js'
+import { KINDS, kindLabel, whereText, whoText, blankDraft, draftOf, withKind, validateDraft, bodyOf, keyFileOf, isFolderRef } from '../src/connectionsFormat.js'
 
 const PG = { id: 'c1', name: 'Main', kind: 'postgres', details: { host: 'db.local', port: 5432, user: 'backup' }, hasSecret: true }
 const S3 = { id: 'c2', name: 'Bucket', kind: 's3', details: { bucket: 'xeplr-db-backups-x', region: 'ap-south-1', prefix: 'backups', accessKeyHint: 'AKIA…XYZ1' }, hasSecret: true }
 
 test('kinds and where each points, in words', () => {
-  assert.deepEqual(KINDS.map((k) => k.label), ['Postgres', 'MySQL', 'Amazon S3'])
+  assert.deepEqual(KINDS.map((k) => k.label), ['Postgres', 'MySQL', 'Amazon S3', 'Google Drive'])
   assert.equal(kindLabel('mysql'), 'MySQL')
   assert.equal(whereText(PG), 'db.local:5432')
   assert.equal(whoText(PG), 'backup')
@@ -58,4 +58,31 @@ test('what is sent: details, and secrets only when typed on an edit', () => {
   assert.equal('database' in bodyOf(pg).details, false, 'a server login: the job chooses the database')
   const s3 = Object.assign(draftOf(S3), { prefix: '/backups/ga/', accessKeyId: ' AKIA2 ', secretAccessKey: 'sec' })
   assert.deepEqual(bodyOf(s3), { name: 'Bucket', kind: 's3', details: { bucket: 'xeplr-db-backups-x', region: 'ap-south-1', prefix: 'backups/ga' }, secret: { accessKeyId: 'AKIA2', secretAccessKey: 'sec' } })
+})
+
+const DRIVE = { id: 'c3', name: 'Drive', kind: 'drive', details: { folder: '0AFolderInASharedDrive01', serviceAccount: 'backups@acme.iam.gserviceaccount.com' }, hasSecret: true }
+const KEY = JSON.stringify({ type: 'service_account', client_email: 'backups@acme.iam.gserviceaccount.com', private_key: '-----BEGIN PRIVATE KEY-----x' })
+
+test('Google Drive: the folder and the service account it signs in as; the key file read, never shown back', () => {
+  assert.equal(whereText(DRIVE), 'Drive folder 0AFolderInASharedDrive01')
+  assert.equal(whoText(DRIVE), 'backups@acme.iam.gserviceaccount.com')
+  assert.ok(isFolderRef('https://drive.google.com/drive/folders/0AFolderInASharedDrive01?usp=sharing'))
+  assert.ok(isFolderRef('0AFolderInASharedDrive01'))
+  assert.ok(!isFolderRef('My backups'))
+  assert.deepEqual(keyFileOf(KEY, 'acme.json'), { keyText: KEY, keyEmail: 'backups@acme.iam.gserviceaccount.com', keyFileName: 'acme.json', keyError: '' })
+  assert.match(keyFileOf('{"type":"authorized_user"}', 'me.json').keyError, /Not a service account key file/)
+  assert.match(keyFileOf('not json').keyError, /Not a service account key file/)
+  const saved = draftOf(DRIVE)
+  assert.deepEqual([saved.folder, saved.keyText, saved.keyEmail], ['0AFolderInASharedDrive01', '', 'backups@acme.iam.gserviceaccount.com'], 'the key never comes back: only its address')
+})
+
+test('Google Drive: what is wrong with the form, and what is sent', () => {
+  const d = Object.assign(blankDraft('drive'), { name: 'Drive', folder: 'https://drive.google.com/drive/folders/0AFolderInASharedDrive01' }, keyFileOf(KEY, 'k.json'))
+  assert.deepEqual(validateDraft(d), {})
+  assert.deepEqual(Object.keys(validateDraft(blankDraft('drive'))).sort(), ['folder', 'key', 'name'])
+  assert.match(validateDraft(Object.assign({}, d, { folder: 'My backups' })).folder, /folder link/)
+  assert.match(validateDraft(Object.assign({}, d, keyFileOf('{}', 'x.json'))).key, /Not a service account/)
+  assert.deepEqual(validateDraft(draftOf(DRIVE), { editing: true }), {}, 'a saved key kept')
+  assert.deepEqual(bodyOf(d), { name: 'Drive', kind: 'drive', details: { folder: 'https://drive.google.com/drive/folders/0AFolderInASharedDrive01' }, secret: { key: KEY } })
+  assert.equal('secret' in bodyOf(draftOf(DRIVE), { editing: true }), false, 'no file chosen: the stored key kept')
 })
