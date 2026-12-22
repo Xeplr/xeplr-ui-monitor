@@ -140,10 +140,12 @@ export const LONG_REQUEST_MS = 60 * 1000
 export function busyWith(doing) {
   const d = doing || {}
   const top = (d.threads || []).find((th) => th.cpuPercent !== null && th.cpuPercent !== undefined && th.cpuPercent >= 20)
-  const oldest = (d.requests || [])[0]
+  // A live channel (stream: a page's server-sent events) is open on purpose: never "the work".
+  const working = (d.requests || []).filter((r) => !r.stream)
+  const oldest = working[0]
   const parts = []
   if (top) parts.push('mostly ' + threadKind(top).replace(/^(A|Memory) /, (w) => w.toLowerCase()) + ', ' + percent(top.cpuPercent))
-  if (oldest) parts.push(oldest.method + ' ' + oldest.path + ' running for ' + durationText(oldest.runningMs) + ((d.requests.length > 1) ? ' (and ' + (d.requests.length - 1) + ' more still running)' : ''))
+  if (oldest) parts.push(oldest.method + ' ' + oldest.path + ' running for ' + durationText(oldest.runningMs) + ((working.length > 1) ? ' (and ' + (working.length - 1) + ' more still running)' : ''))
   else if (top && d.numbered) parts.push('no request running: background work (a job, a build, a timer)')
   return parts.length ? parts.join('; ') : null
 }
@@ -168,7 +170,7 @@ export function concerns(status, processes, doing) {
   const where = doing ? busyWith(doing) : null
   if (t.cpuPercent !== null && t.cpuPercent !== undefined && t.cpuPercent >= 90) out.push('CPU at ' + percent(t.cpuPercent) + ': ' + (where || 'a busy loop or a long job holds it'))
   else {
-    const long = ((doing && doing.requests) || []).filter((r) => r.runningMs >= LONG_REQUEST_MS)
+    const long = ((doing && doing.requests) || []).filter((r) => !r.stream && r.runningMs >= LONG_REQUEST_MS)
     if (long.length) out.push(long[0].method + ' ' + long[0].path + ' has been running for ' + durationText(long[0].runningMs) + (long.length > 1 ? ' (' + (long.length - 1) + ' more over a minute)' : ''))
   }
   const list = processes || []
