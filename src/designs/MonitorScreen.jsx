@@ -172,7 +172,7 @@ function Doing({ d }) {
                 {requests.map((r, i) => (
                   <li key={i}>
                     <code className="xeplr-monitor-grow" title={r.method + ' ' + r.path}>{r.method} {r.path}</code>
-                    <b>{durationText(r.runningMs)}</b>
+                    {r.stream ? <span className="xeplr-monitor-muted" title="A page's live channel: open as long as the page is, on purpose">live channel · open {durationText(r.runningMs)}</span> : <b>{durationText(r.runningMs)}</b>}
                   </li>
                 ))}
               </ul>

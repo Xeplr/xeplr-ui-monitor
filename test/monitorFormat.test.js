@@ -162,3 +162,12 @@ test('a running service must show what it is doing', async () => {
   assert.equal(rule.when({ view: 'services', selected: { status: { state: 'inactive' } } }), false, 'a stopped one is doing nothing')
   assert.equal(rule.when({ view: 'services', selected: null }), false)
 })
+
+test('a live channel (a stream) is never "the work" nor stuck', async () => {
+  const { concerns, busyWith } = await import('../src/monitorFormat.js')
+  const events = { method: 'GET', path: '/events', runningMs: 28 * 60000, stream: true }
+  assert.deepEqual(concerns({ state: 'active', cpuPercent: 2 }, [], { numbered: true, threads: [], requests: [events] }), [], '28 minutes of /events is nothing to look at')
+  const busy = busyWith({ numbered: true, threads: [{ main: true, cpuPercent: 99 }], requests: [events, { method: 'POST', path: '/x/run', runningMs: 5000 }] })
+  assert.equal(busy, 'mostly JavaScript (the main thread), 99%; POST /x/run running for 5 s', 'the real request named, the stream left out of the count')
+  assert.match(busyWith({ numbered: true, threads: [{ main: true, cpuPercent: 99 }], requests: [events] }), /no request running/, 'only a stream open: background work')
+})
