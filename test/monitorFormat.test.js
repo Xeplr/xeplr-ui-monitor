@@ -117,3 +117,48 @@ test('what the cache holds: by kind and by whom, each a share of cache & buffers
   assert.deepEqual(cacheBreakdown({ cacheBytes: 1, buffersBytes: 0 }), { wholeBytes: 1, kinds: [], groups: [] }, 'an older API: nothing to break down')
   assert.deepEqual(cacheBreakdown(null).kinds, [])
 })
+
+test('what a thread is, in words', async () => {
+  const { threadKind } = await import('../src/monitorFormat.js')
+  assert.equal(threadKind({ tid: 9, pid: 9, main: true, name: 'node' }), 'JavaScript (the main thread)')
+  assert.equal(threadKind({ main: false, name: 'libuv-worker' }), "Node's background work (files, encryption, zip)")
+  assert.equal(threadKind({ main: false, name: 'V8 DefaultWorke' }), 'Memory clean-up and compiling (V8)')
+  assert.equal(threadKind({ main: false, name: 'node' }), 'A native library (DuckDB, a database driver)')
+  assert.equal(threadKind({ main: false, name: 'postgres' }), 'postgres')
+})
+
+test('durations in words', async () => {
+  const { durationText } = await import('../src/monitorFormat.js')
+  assert.equal(durationText(4200), '4 s')
+  assert.equal(durationText(125000), '2 min 5 s')
+  assert.equal(durationText(120000), '2 min')
+  assert.equal(durationText(3780000), '1 h 3 min')
+  assert.equal(durationText(null), '—')
+})
+
+test('the CPU line says where the work is, and a long request is named', async () => {
+  const { concerns, busyWith } = await import('../src/monitorFormat.js')
+  const busy = { state: 'active', cpuPercent: 100 }
+  const doing = {
+    numbered: true,
+    threads: [{ pid: 5, tid: 5, main: true, name: 'node', cpuPercent: 98 }, { pid: 5, tid: 7, main: false, name: 'libuv-worker', cpuPercent: 1 }],
+    requests: [{ method: 'POST', path: '/dashboards/69015e29/run', runningMs: 245000 }, { method: 'GET', path: '/errors/count', runningMs: 3000 }]
+  }
+  assert.deepEqual(concerns(busy, [], doing), ['CPU at 100%: mostly JavaScript (the main thread), 98%; POST /dashboards/69015e29/run running for 4 min 5 s (and 1 more still running)'])
+  assert.deepEqual(concerns(busy, []), ['CPU at 100%: a busy loop or a long job holds it'], 'without the reading, as before')
+  assert.equal(busyWith({ numbered: true, threads: [{ main: false, name: 'node', cpuPercent: 95 }], requests: [] }),
+    'mostly a native library (DuckDB, a database driver), 95%; no request running: background work (a job, a build, a timer)', 'busy with no request: background work')
+  assert.equal(busyWith({ numbered: false, threads: [], requests: [] }), null, 'nothing to say')
+  const quiet = concerns({ state: 'active', cpuPercent: 2 }, [], { numbered: true, threads: [], requests: [{ method: 'GET', path: '/export', runningMs: 90000 }, { method: 'GET', path: '/x', runningMs: 61000 }] })
+  assert.deepEqual(quiet, ['GET /export has been running for 1 min 30 s (1 more over a minute)'], 'waiting on something, CPU quiet: still named')
+  assert.deepEqual(concerns({ state: 'active', cpuPercent: 2 }, [], { requests: [{ method: 'GET', path: '/x', runningMs: 5000 }] }), [], 'a short request is nothing to look at')
+})
+
+test('a running service must show what it is doing', async () => {
+  const { SCREEN_RULES } = await import('../src/validateDesign.js')
+  const rule = SCREEN_RULES.find((r) => r.selector === '#xeplr-monitor-doing')
+  assert.ok(rule)
+  assert.equal(rule.when({ view: 'services', selected: { status: { state: 'active' } } }), true)
+  assert.equal(rule.when({ view: 'services', selected: { status: { state: 'inactive' } } }), false, 'a stopped one is doing nothing')
+  assert.equal(rule.when({ view: 'services', selected: null }), false)
+})

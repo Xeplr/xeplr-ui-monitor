@@ -104,11 +104,58 @@ const STATES = { R: 'running', S: 'waiting', D: 'stuck on disk or network', Z: '
 export function processState(letter) { return STATES[letter] || letter }
 
 /**
+ * What a thread is, in words, from its name — where a service's CPU goes. A
+ * Node service's main thread (its id is the process id) runs its JavaScript;
+ * libuv-worker threads do Node's files, encryption and zip; "V8 …" threads
+ * clean up memory and compile; a thread named like the process that is not
+ * the main one belongs to a native library (DuckDB, a database driver).
+ */
+export function threadKind(th) {
+  const t = th || {}
+  const name = String(t.name || '')
+  if (t.main) return 'JavaScript (the main thread)'
+  if (/^libuv-worker/.test(name)) return "Node's background work (files, encryption, zip)"
+  if (/^V8 /.test(name)) return 'Memory clean-up and compiling (V8)'
+  if (name === 'node' || /^node\b/.test(name)) return 'A native library (DuckDB, a database driver)'
+  return name || 'A thread'
+}
+
+/** A duration in words: "4 s", "2 min 5 s", "1 h 3 min". */
+export function durationText(ms) {
+  if (ms === null || ms === undefined || isNaN(ms)) return '—'
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 60) return s + ' s'
+  const m = Math.floor(s / 60)
+  if (m < 60) return m + ' min' + (s % 60 ? ' ' + (s % 60) + ' s' : '')
+  return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')
+}
+
+/** A request still running ≥ this long is worth a look even when the CPU is quiet (waiting on something). */
+export const LONG_REQUEST_MS = 60 * 1000
+
+/**
+ * Where the work is, in a sentence, from GET /services/:unit/doing: the
+ * busiest thread, and the request running longest. Null when it cannot say.
+ */
+export function busyWith(doing) {
+  const d = doing || {}
+  const top = (d.threads || []).find((th) => th.cpuPercent !== null && th.cpuPercent !== undefined && th.cpuPercent >= 20)
+  const oldest = (d.requests || [])[0]
+  const parts = []
+  if (top) parts.push('mostly ' + threadKind(top).replace(/^(A|Memory) /, (w) => w.toLowerCase()) + ', ' + percent(top.cpuPercent))
+  if (oldest) parts.push(oldest.method + ' ' + oldest.path + ' running for ' + durationText(oldest.runningMs) + ((d.requests.length > 1) ? ' (and ' + (d.requests.length - 1) + ' more still running)' : ''))
+  else if (top && d.numbered) parts.push('no request running: background work (a job, a build, a timer)')
+  return parts.length ? parts.join('; ') : null
+}
+
+/**
  * What needs a look in a running service, from systemd's own numbers: memory
  * close to its limit, restarts, swap, threads near their cap, CPU pinned,
- * processes stuck or left as zombies. [] when all is well.
+ * processes stuck or left as zombies. [] when all is well. With `doing`
+ * (GET /services/:unit/doing) the CPU line says where the work is, and a
+ * request running a minute or more is named.
  */
-export function concerns(status, processes) {
+export function concerns(status, processes, doing) {
   const t = status || {}
   const out = []
   if (t.state !== 'active') return out
@@ -118,7 +165,12 @@ export function concerns(status, processes) {
   if (t.restarts) out.push('It has restarted ' + t.restarts + ' time' + (t.restarts === 1 ? '' : 's') + ' by itself: see the log around ' + (t.since ? 'when it last started' : 'the restarts'))
   if (t.swapBytes) out.push(bytes(t.swapBytes) + ' of it is in swap: the server is short of memory')
   if (t.tasks && t.tasksMax && t.tasks >= t.tasksMax * 0.8) out.push(t.tasks + ' threads, near its cap of ' + t.tasksMax)
-  if (t.cpuPercent !== null && t.cpuPercent !== undefined && t.cpuPercent >= 90) out.push('CPU at ' + percent(t.cpuPercent) + ': a busy loop or a long job holds it')
+  const where = doing ? busyWith(doing) : null
+  if (t.cpuPercent !== null && t.cpuPercent !== undefined && t.cpuPercent >= 90) out.push('CPU at ' + percent(t.cpuPercent) + ': ' + (where || 'a busy loop or a long job holds it'))
+  else {
+    const long = ((doing && doing.requests) || []).filter((r) => r.runningMs >= LONG_REQUEST_MS)
+    if (long.length) out.push(long[0].method + ' ' + long[0].path + ' has been running for ' + durationText(long[0].runningMs) + (long.length > 1 ? ' (' + (long.length - 1) + ' more over a minute)' : ''))
+  }
   const list = processes || []
   const stuck = list.filter((p) => p.state === 'D').length
   const zombies = list.filter((p) => p.state === 'Z').length

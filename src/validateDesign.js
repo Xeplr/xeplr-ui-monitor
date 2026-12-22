@@ -14,6 +14,7 @@ export const SCREEN_RULES = [
   { selector: '[data-xeplr-action="restart"]', label: 'A Restart button (data-xeplr-action="restart") for the selected service', when: (c) => Boolean(c.selected) },
   { selector: '#xeplr-monitor-log', label: 'The log (id="xeplr-monitor-log") for the selected service', when: (c) => Boolean(c.selected) },
   { selector: '#xeplr-monitor-history', label: 'The history (id="xeplr-monitor-history") for the selected service', when: (c) => Boolean(c.selected) && c.view === 'services' },
+  { selector: '#xeplr-monitor-doing', label: 'What it is doing (id="xeplr-monitor-doing") for the selected service while it runs', when: (c) => Boolean(c.selected) && c.view === 'services' && Boolean(c.selected.status && c.selected.status.state === 'active') },
   { selector: '#xeplr-monitor-traffic', label: 'The requests (id="xeplr-monitor-traffic") on the Requests tab', when: (c) => c.view === 'traffic' },
   { selector: '#xeplr-monitor-audit', label: 'The audit list (id="xeplr-monitor-audit")', when: (c) => c.view === 'audit' && Boolean(c.audit) }
 ]

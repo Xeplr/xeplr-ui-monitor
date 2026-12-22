@@ -5,12 +5,13 @@
 // and S3 bucket the backup jobs use. Sign-in is the app's (@xeplr/ui-account). Model,
 // controllers, designs and the ready-made pages, each usable on its own.
 export { createMonitorApi, query } from './monitorApi.js'
-export { stateOf, resultText, bytes, ago, clock, keeps, appended, needsConfirm, confirmText, percent, memoryText, processState, concerns, spanTimes, LEVELS } from './monitorFormat.js'
+export { stateOf, resultText, bytes, ago, clock, keeps, appended, needsConfirm, confirmText, percent, memoryText, processState, concerns, threadKind, durationText, busyWith, LONG_REQUEST_MS, spanTimes, LEVELS } from './monitorFormat.js'
 export { gb, share, uptimeText, memoryParts, diskState, serverConcerns } from './serverFormat.js'
 export { useMonitorSettings } from './useMonitorSettings.js'
 export { useServerStats } from './useServerStats.js'
 export { useMonitorServices } from './useMonitorServices.js'
 export { useServiceLogs } from './useServiceLogs.js'
+export { useServiceDoing } from './useServiceDoing.js'
 export { useBackupConnections } from './useBackupConnections.js'
 export { useServiceHistory, useServerHistory, useTraffic } from './useHistory.js'
 export { RANGES, DEFAULT_RANGE, rangeTimes, rangeKey, timeline, memoryUnit, timeLabel, memoryChart, cpuChart, requestsChart, oldLogsWarning, timesChart, logChart, serverMemoryChart, serverCpuChart, highlights, trafficRows } from './historyFormat.js'

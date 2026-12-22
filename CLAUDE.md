@@ -8,17 +8,18 @@ disks), Backup connections (DB servers + S3 or a Google Drive shared-drive folde
 ## Where things are
 Model (no React):
 - `src/monitorApi.js` — `createMonitorApi({ fetch, stream, base })` → every endpoint (`services`, `act`, `logs`, `audit`, `host`, `settings`, `connections`…) and `follow()` (SSE log, reconnect after `RECONNECT_MS`); `query()`.
-- `src/monitorFormat.js` — words/tones for services and logs: `stateOf`, `keeps` (grep+level filter), `appended` (cap), `needsConfirm`, `confirmText`, `concerns`, `memoryText`, `processState`, `spanTimes`, `LEVELS`.
+- `src/monitorFormat.js` — words/tones for services and logs: `stateOf`, `keeps` (grep+level filter), `appended` (cap), `needsConfirm`, `confirmText`, `concerns(status, processes, doing?)`, `memoryText`, `processState`, `threadKind`, `durationText`, `busyWith`, `LONG_REQUEST_MS`, `spanTimes`, `LEVELS`.
 - `src/serverFormat.js` — host numbers: `gb`, `share`, `uptimeText`, `memoryParts`, `cacheBreakdown` (not exported from index), `diskState`, `serverConcerns`.
 - `src/historyFormat.js` — the history as `@xeplr/ui-charts` ChartOptions: `RANGES`, `rangeTimes`, `memoryChart` (highest + spike dots + limit), `cpuChart`, `requestsChart`, `oldLogsWarning` (requests but none answered → the app's @xeplr/logs is older than 1.0.8), `timesChart`, `logChart`, `serverMemoryChart`, `serverCpuChart`, `highlights`, `trafficRows`. One value axis per chart, always.
 - `src/connectionsFormat.js` — `KINDS` (postgres, mysql, s3, drive), `blankDraft`, `draftOf`, `withKind`, `validateDraft`, `bodyOf` (secrets only when typed on edit), `keyFileOf` (a Drive key file's text → `keyText`/`keyEmail`/`keyError`), `isFolderRef`.
 Controllers (hooks, no JSX):
 - `src/useMonitorServices.js` — list (5 s poll), URL `service`/`view`, `ask()` → `raiseConfirm` → `run()` → `raiseSnackbar`, `actionsFor()`, add/edit/remove forms, audit.
+- `src/useServiceDoing.js` — `doing` of the open running service (`api.doing`, GET `/services/:unit/doing`), every 5 s, aborted on change/unmount.
 - `src/useServiceLogs.js` — live follow vs history, URL `tab`/`grep`/`level`, pause/held/resume, `KEEP` 5000 lines.
 - `src/useServerStats.js` — `host()` + `services()` 5 s poll; `open(unit)` navigates to `monitorPath`.
 - `src/useHistory.js` — `useServiceHistory`, `useServerHistory`, `useTraffic`: URL `range` (+ `traffic`), read again each minute, AbortController on change/unmount (the server cancels its query).
 - `src/useMonitorSettings.js` — `self` (the API's own unit). `src/useBackupConnections.js` — connections list + form/test/remove; `setKeyFile(file)` reads a Drive key file in the browser.
-Designs (props only): `src/designs/MonitorScreen.jsx` (`{ c, logs, history, traffic, settings, title }`), `ServerScreen.jsx` (`{ s, history }`), `HistoryParts.jsx` (`RangePicker`, `ServiceHistory`, `ServerHistory`, `TrafficView`; chart colours read from `--xm-*` vars), `ConnectionsScreen.jsx` (`{ b }`), `monitor.css`.
+Designs (props only): `src/designs/MonitorScreen.jsx` (`{ c, logs, history, traffic, doing, settings, title }`; `Doing` panel `#xeplr-monitor-doing`), `ServerScreen.jsx` (`{ s, history }`), `HistoryParts.jsx` (`RangePicker`, `ServiceHistory`, `ServerHistory`, `TrafficView`; chart colours read from `--xm-*` vars), `ConnectionsScreen.jsx` (`{ b }`), `monitor.css`.
 Validation: `src/validateDesign.js` — `SCREEN_RULES`, `SERVER_RULES`, `CONNECTION_RULES` (selector + label + optional `when(controller)`; the form needs a password input, or for Drive a `input[type=file][name=key]`).
 Pages: `src/pages.jsx` — `MonitorPage`, `ServerPage`, `ConnectionsPage`: controller + `useDesignCheck(rules, controller)` (from `@xeplr/ui-utils`) + `design || default`; missing elements render `Broken`.
 `src/index.js` — re-exports all of the above.
@@ -32,7 +33,7 @@ Pages: `src/pages.jsx` — `MonitorPage`, `ServerPage`, `ConnectionsPage`: contr
 - New endpoint → `monitorApi.js` → `createMonitorApi` return object
 - Which actions are enabled → `useMonitorServices.js` → `actionsFor()`
 - Which actions ask first / confirm wording → `monitorFormat.js` → `needsConfirm()` / `confirmText()`
-- "Needs a look" rules for a service → `monitorFormat.js` → `concerns()`; for the server → `serverFormat.js` → `serverConcerns()`
+- "Needs a look" rules for a service → `monitorFormat.js` → `concerns()` (where the CPU goes → `busyWith`, `threadKind`); for the server → `serverFormat.js` → `serverConcerns()`
 - Log filtering / levels → `monitorFormat.js` → `keeps()`, `LEVELS`; history time span → `spanTimes()`
 - Poll interval → `POLL_MS` in `useMonitorServices.js` and `useServerStats.js`
 - Connection form checks / sent body → `connectionsFormat.js` → `validateDraft()` / `bodyOf()`
