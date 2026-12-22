@@ -20,10 +20,10 @@ import { useEffect, useRef, useState } from 'react'
 import { TextFieldPage, DropdownPage, NumberFieldPage, DateRangePage, dateValueLabel } from '@xeplr/ui-utils'
 import { XeplrTable } from '@xeplr/ui-table'
 import { ServiceHistory, TrafficView } from './HistoryParts.jsx'
-import { stateOf, bytes, ago, clock, resultText, percent, memoryText, processState, concerns, LEVELS } from '../monitorFormat.js'
+import { stateOf, bytes, ago, clock, resultText, percent, memoryText, processState, concerns, threadKind, durationText, LEVELS } from '../monitorFormat.js'
 import './monitor.css'
 
-export function MonitorScreen({ c, logs, settings, history, traffic, title = 'Monitor' }) {
+export function MonitorScreen({ c, logs, settings, history, traffic, doing, title = 'Monitor' }) {
   return (
     <div className="xeplr-monitor">
       <header className="xeplr-monitor-top">
@@ -39,7 +39,7 @@ export function MonitorScreen({ c, logs, settings, history, traffic, title = 'Mo
         <div className="xeplr-monitor-body">
           <ServiceList c={c} settings={settings} />
           <main className="xeplr-monitor-main">
-            {c.selected ? <ServiceDetail c={c} s={c.selected} logs={logs} history={history} /> : (
+            {c.selected ? <ServiceDetail c={c} s={c.selected} logs={logs} history={history} doing={doing} /> : (
               <div className="xeplr-monitor-empty">
                 <p>{c.loading ? 'Loading…' : c.list && c.list.length ? 'Choose a service on the left.' : 'No services yet. Add one: the name of its systemd service, e.g. xeplr-bi-api.'}</p>
               </div>
@@ -82,7 +82,7 @@ function ServiceList({ c, settings }) {
   )
 }
 
-function ServiceDetail({ c, s, logs, history }) {
+function ServiceDetail({ c, s, logs, history, doing }) {
   const st = stateOf(s.status)
   const t = s.status || {}
   const can = c.actionsFor(s)
@@ -118,10 +118,11 @@ function ServiceDetail({ c, s, logs, history }) {
             <button type="button" className="xeplr-monitor-link" onClick={() => c.openEdit(s)}>Edit</button>
           </div>
         </div>
-        <Concerns list={concerns(t, s.processes)} running={t.state === 'active'} />
+        <Concerns list={concerns(t, s.processes, doing)} running={t.state === 'active'} />
         <dl className="xeplr-monitor-facts">{facts.map((f) => <div key={f[0]} className="xeplr-monitor-fact"><dt>{f[0]}</dt><dd>{f[1]}</dd></div>)}</dl>
         <Runs runs={t.runs} />
       </section>
+      {t.state === 'active' ? <Doing d={doing} /> : null}
       {history ? <ServiceHistory h={history} /> : null}
       {s.processes && s.processes.length ? <Processes list={s.processes} mainPid={t.pid} /> : null}
       <LogPanel logs={logs} />
@@ -136,6 +137,56 @@ function Concerns({ list, running }) {
     <ul className="xeplr-monitor-concerns" aria-label="Needs a look">
       {list.map((x) => <li key={x}>{x}</li>)}
     </ul>
+  )
+}
+
+/**
+ * What it is doing now: where its CPU goes, thread by thread, and the requests
+ * it has started and not finished (GET /services/:unit/doing, every 5 s).
+ */
+function Doing({ d }) {
+  const threads = d ? (d.threads || []).filter((th) => th.cpuPercent !== null && th.cpuPercent !== undefined).slice(0, 6) : []
+  const requests = d ? d.requests || [] : []
+  return (
+    <section id="xeplr-monitor-doing" className="xeplr-monitor-card">
+      <b>What it is doing</b> <span className="xeplr-monitor-muted">· now, read every 5 s</span>
+      {!d ? <p className="xeplr-monitor-muted">Reading…</p> : (
+        <div className="xeplr-monitor-doing">
+          <div>
+            <div className="xeplr-monitor-doing-head">Where its CPU goes</div>
+            {threads.length ? (
+              <ul className="xeplr-monitor-doing-list" aria-label="Where its CPU goes">
+                {threads.map((th) => (
+                  <li key={th.pid + ':' + th.tid}>
+                    <span className="xeplr-monitor-grow">{threadKind(th)} <span className="xeplr-monitor-muted">· thread {th.tid}{th.name ? ' (' + th.name + ')' : ''}</span></span>
+                    <b>{percent(th.cpuPercent)}</b>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="xeplr-monitor-muted">Measuring: CPU per thread needs a second reading.</p>}
+          </div>
+          <div>
+            <div className="xeplr-monitor-doing-head">Requests still running</div>
+            {requests.length ? (
+              <ul className="xeplr-monitor-doing-list" aria-label="Requests still running">
+                {requests.map((r, i) => (
+                  <li key={i}>
+                    <code className="xeplr-monitor-grow" title={r.method + ' ' + r.path}>{r.method} {r.path}</code>
+                    <b>{durationText(r.runningMs)}</b>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="xeplr-monitor-muted">
+                {d.requestsError ? 'Its log could not be read: ' + d.requestsError
+                  : d.numbered ? 'None: every request it took has finished.'
+                    : 'None seen. Either nothing came in since it started, or its @xeplr/logs is older than 1.1 and does not number its request lines.'}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 

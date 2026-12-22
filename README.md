@@ -74,7 +74,7 @@ After each render, the page checks its design for the elements it requires. If o
 **Monitor (`SCREEN_RULES`):**
 - `#xeplr-monitor-services` (the list) and `#xeplr-monitor-add` (the "Add a service" button)
 - an `input` inside `#xeplr-monitor-add-unit` while adding
-- for the selected service: a `[data-xeplr-action="restart"]` button, `#xeplr-monitor-log` and `#xeplr-monitor-history`
+- for the selected service: a `[data-xeplr-action="restart"]` button, `#xeplr-monitor-log` and `#xeplr-monitor-history`, and while it runs `#xeplr-monitor-doing`
 - `#xeplr-monitor-audit` on the audit view, `#xeplr-monitor-traffic` on the Requests view
 
 **Server (`SERVER_RULES`)**, once the numbers are in from Linux:
@@ -106,11 +106,12 @@ Each service in the list comes with its `status` and its `processes` (see xeplr-
 
 - **In the list:** state, how long, memory, CPU now, and "N to look at" when something needs a look.
 - **The facts:** state, running for, main process, **memory against its limit** ("67 MB of 256 MB (26%)"), **memory at most** (its peak), **CPU now** (from two readings; above 100% is more than one core), CPU used in all, **processes and threads** (against the thread cap), **swap**, restarts, how it last ended, whether it restarts by itself, at boot.
-- **Needs a look** (`concerns(status, processes)`): memory at 90% of its limit or past `MemoryHigh`, restarts by itself, swap in use, threads near their cap, CPU at 90% or more, processes stuck waiting on disk or network (`D`), zombies (`Z`). When a running service has none, it says so.
+- **Needs a look** (`concerns(status, processes, doing?)`): memory at 90% of its limit or past `MemoryHigh`, restarts by itself, swap in use, threads near their cap, CPU at 90% or more, processes stuck waiting on disk or network (`D`), zombies (`Z`). With `doing`, the CPU line says where the work is ("CPU at 100%: mostly JavaScript (the main thread), 98%; POST /dashboards/…/run running for 4 min"), and a request running a minute or more is named even when the CPU is quiet. When a running service has none, it says so.
+- **What it is doing** (`useServiceDoing({ api, unit, active })` → `{ doing }`, every 5 s while the service runs): where its CPU goes, thread by thread (`threadKind`: JavaScript on the main thread, Node's background work, memory clean-up, a native library such as DuckDB), and the requests it has started and not finished, longest first, with how long each has run. The requests need the app on `@xeplr/logs` 1.1 or later, which numbers its request lines; before that the panel says so.
 - **What runs it:** the command systemd starts, its folder, its user, the unit file.
 - **Processes:** every process of the service, the main one first, then by memory: PID, command, memory (and swap), CPU, threads, state in words, running for. A stuck or zombie process is red.
 
-`percent`, `memoryText`, `processState` and `concerns` are exported for a design of your own.
+`percent`, `memoryText`, `processState`, `concerns`, `threadKind`, `durationText` and `busyWith` are exported for a design of your own.
 
 ## Over time: the history
 

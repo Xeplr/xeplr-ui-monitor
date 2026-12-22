@@ -34,6 +34,8 @@ export function createMonitorApi({ fetch: call, stream, base = '/api/monitor' } 
     // its query in Postgres.
     history: (u, q = {}, signal) => json('GET', unit(u) + '/history' + query(q), undefined, signal),
     serverHistory: (q = {}, signal) => json('GET', '/history' + query(q), undefined, signal),
+    // What a service is doing now: { threads, requests, numbered, cpuPercent }.
+    doing: (u, signal) => json('GET', unit(u) + '/doing', undefined, signal),
     traffic: (q = {}, signal) => json('GET', '/traffic' + query(q), undefined, signal),
 
     // The logins the backup jobs use. Secrets go in, never come back.

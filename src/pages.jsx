@@ -15,6 +15,7 @@ import { useMonitorServices } from './useMonitorServices.js'
 import { useServerStats } from './useServerStats.js'
 import { useServiceLogs } from './useServiceLogs.js'
 import { useServiceHistory, useServerHistory, useTraffic } from './useHistory.js'
+import { useServiceDoing } from './useServiceDoing.js'
 import { useBackupConnections } from './useBackupConnections.js'
 import { SCREEN_RULES, SERVER_RULES, CONNECTION_RULES } from './validateDesign.js'
 import { MonitorScreen } from './designs/MonitorScreen.jsx'
@@ -40,10 +41,11 @@ export function MonitorPage({ api, design, title }) {
   const logs = useServiceLogs({ api, unit: c.view === 'services' && c.selected ? c.selected.unit : null })
   const history = useServiceHistory({ api, unit: c.view === 'services' && c.selected ? c.selected.unit : null })
   const traffic = useTraffic({ api, enabled: c.view === 'traffic' })
+  const doing = useServiceDoing({ api, unit: c.view === 'services' && c.selected ? c.selected.unit : null, active: Boolean(c.selected && c.selected.status && c.selected.status.state === 'active') })
   const check = useDesignCheck(SCREEN_RULES, c)
   const View = design || MonitorScreen
   if (check.missing.length) return <Broken page="MonitorPage" missing={check.missing} />
-  return <div ref={check.ref}><View c={c} logs={logs} history={history} traffic={traffic} settings={settings} title={title} /></div>
+  return <div ref={check.ref}><View c={c} logs={logs} history={history} traffic={traffic} doing={doing.doing} settings={settings} title={title} /></div>
 }
 
 /**
